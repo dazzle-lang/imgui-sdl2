@@ -10,7 +10,7 @@ mouse cursor ImGui asks for. A renderer backend draws each frame beside it:
 
 ```toml
 [dependencies]
-sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.0" }
+sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.1" }
 imgui         = { git = "https://github.com/dazzle-lang/imgui", version = "0.1.0" }
 imgui_sdl2    = { git = "https://github.com/dazzle-lang/imgui-sdl2", version = "0.1.0" }
 imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version = "0.1.0" }
