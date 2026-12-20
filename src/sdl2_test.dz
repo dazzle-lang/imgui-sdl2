@@ -1,0 +1,36 @@
+// The backend on SDL's `dummy` video driver, which needs no display: started for a window,
+// it feeds ImGui the window's size each frame, says what it sets, and stops when dropped.
+
+#[test]
+fn the_backend_feeds_imgui_the_window_and_stops_when_dropped() {
+    sdl::set_hint("SDL_VIDEODRIVER", "dummy")
+    sdl::init(.{ .VIDEO, .EVENTS }) or panic!("{}", sdl::get_error())
+    let window = sdl::Window::create("test", 0, 0, 320, 200, .{ .HIDDEN }) or panic!("{}", sdl::get_error())
+    let mut ctx = imgui::Context::create()
+    ctx.set_ini_file(none)
+    // No renderer here: the test makes no texture, and says so.
+    ctx.set_backend_flags(.RENDERER_HAS_TEXTURES)
+    {
+        let mut platform = Platform::for_other(&mut ctx, &window) or panic!("{}", sdl::get_error())
+        assert(ctx.has_platform_backend())
+        assert(!ctx.has_renderer_backend())
+        assert(ctx.backend_flags().has(.HAS_MOUSE_CURSORS))
+        assert(platform.window().id() == window.id())
+        platform.set_mouse_capture_mode(.ENABLED_AFTER_DRAG)
+        platform.set_gamepad_mode(.AUTO_ALL)
+        for _ in 0..2 {
+            loop {
+                let _ = platform.poll_event() or break
+            }
+            platform.new_frame()
+            ctx.new_frame()
+            let size = ctx.display_size()
+            assert(size.x == 320 && size.y == 200)
+            imgui::text("in an SDL window")
+            ctx.end_frame()
+        }
+        assert(content_scale_for_window(&window) > 0)
+    }
+    assert(!ctx.has_platform_backend())
+    sdl::quit()
+}

@@ -1,0 +1,30 @@
+[module]
+name    = "imgui_sdl2"
+version = "0.1.0"
+sources = ["src/**/*.dz"]
+
+# Dear ImGui's SDL 2 platform backend, `backends/imgui_impl_sdl2.cpp`, over the imgui and
+# sdl2 bindings (D-0173): it feeds an `imgui::Context` an `sdl::Window`'s size, input, mouse
+# cursor and clipboard, from SDL's own events. Programs depend on it beside a renderer
+# backend, `imgui_opengl3` say, and make an `imgui_sdl2::Platform` for the window. The
+# backend is the private dependency `native`, built against the ImGui and the SDL the two
+# bindings build (`uses`).
+[dependencies]
+std    = { open = true }
+imgui  = { git = "https://github.com/dazzle-lang/imgui", version = "0.1.0", pub = true }
+sdl    = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.0", pub = true }
+native = { cpp = "imgui_sdl2" }
+
+[build]
+output = "static-lib"
+
+[cpp.libs.imgui_sdl2]
+git          = "https://github.com/ocornut/imgui"
+version      = "1.93.1"
+sources      = ["backends/imgui_impl_sdl2.cpp"]
+include_dirs = ["backends"]
+import       = ["imgui_impl_sdl2.h"]
+uses         = ["imgui", "sdl2"]
+# Vouches for the backend: it keeps the window and the GL context it is started with, which
+# the `Platform` holds a share of for as long as it runs, and reads an event during the call.
+keeps        = ["ImGui_ImplSDL2_InitForOpenGL", "ImGui_ImplSDL2_InitForOther"]

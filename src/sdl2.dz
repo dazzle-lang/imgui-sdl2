@@ -1,0 +1,194 @@
+// Dear ImGui's SDL 2 platform backend: what an SDL window says, fed to ImGui on the main
+// thread.
+
+/// How the backend picks the game controllers ImGui navigates with, `set_gamepad_mode`.
+pub enum GamepadMode {
+    /// The first one SDL finds, and the next when it is unplugged: the backend's default.
+    AUTO_FIRST = 0
+    /// Every one plugged in.
+    AUTO_ALL = 1
+}
+
+/// Whether the backend captures the mouse while a button is held over ImGui,
+/// `set_mouse_capture_mode`, so a drag that leaves the window still moves what it drags.
+pub enum MouseCaptureMode {
+    /// Captured from the press: the backend's default.
+    ENABLED = 0
+    /// Captured only once the mouse is dragged, so a debugger stopping the program on a
+    /// click leaves the mouse free, as X11 otherwise would not.
+    ENABLED_AFTER_DRAG = 1
+    /// Never captured.
+    DISABLED = 2
+}
+
+/// ImGui's SDL 2 platform backend on the context, from `Platform::for_opengl` or
+/// `Platform::for_other` until it is dropped, which it must be before the context: made after
+/// it, it is. It holds a share of its window, which stays open as long as it runs.
+pub struct Platform {
+    m_window: sdl::Window
+
+    /// Starts the backend on `ctx` for `window`, drawn by OpenGL through `gl`: the backend
+    /// then reads the window's size, input and cursor, and says it sets ImGui's mouse cursor
+    /// and mouse position, `BackendFlags::HAS_MOUSE_CURSORS`, `HAS_SET_MOUSE_POS`. An error
+    /// where SDL refuses it.
+    ///
+    /// The library's `ImGui_ImplSDL2_InitForOpenGL`: `bool ImGui_ImplSDL2_InitForOpenGL(SDL_Window *window, void *sdl_gl_context)`.
+    #[main_thread]
+    pub fn for_opengl(
+        ctx: &mut imgui::Context,
+        window: &sdl::Window,
+        gl: &sdl::GlContext
+    ) !-> Platform {
+        check_context(ctx)
+        let w = unsafe {
+            window.native() as ^mut native::SDL_Window
+        }
+        if !unsafe {
+            native::ImGui_ImplSDL2_InitForOpenGL(w, gl.native())
+        } {
+            return error("ImGui's SDL 2 backend could not start on the window")
+        }
+        return Platform{ m_window: window.share() }
+    }
+
+    /// Starts the backend on `ctx` for `window`, drawn by a renderer that is not OpenGL:
+    /// Vulkan, Direct3D, Metal, or a program's own. An error where SDL refuses it.
+    ///
+    /// The library's `ImGui_ImplSDL2_InitForOther`: `bool ImGui_ImplSDL2_InitForOther(SDL_Window *window)`.
+    #[main_thread]
+    pub fn for_other(ctx: &mut imgui::Context, window: &sdl::Window) !-> Platform {
+        check_context(ctx)
+        let w = unsafe {
+            window.native() as ^mut native::SDL_Window
+        }
+        if !unsafe {
+            native::ImGui_ImplSDL2_InitForOther(w)
+        } {
+            return error("ImGui's SDL 2 backend could not start on the window")
+        }
+        return Platform{ m_window: window.share() }
+    }
+
+    /// The window the backend reads.
+    pub fn window(&self) -> &sdl::Window in self {
+        return &m_window
+    }
+
+    /// Feeds ImGui the window's size, the time since the last frame, the mouse and the
+    /// controllers, and sets the mouse cursor ImGui last asked for: before the renderer's
+    /// `new_frame` and `ctx.new_frame()`.
+    ///
+    /// The library's `ImGui_ImplSDL2_NewFrame`: `void ImGui_ImplSDL2_NewFrame(void)`.
+    #[main_thread]
+    pub fn new_frame(&mut self) {
+        native::ImGui_ImplSDL2_NewFrame()
+    }
+
+    /// Feeds ImGui `e`, if it is one ImGui reads: the mouse, the keyboard, text, the window's
+    /// focus, a controller plugged in or out. Whether it was; a program still hands it on
+    /// where ImGui does not want it, `ctx.wants_mouse()` and `ctx.wants_keyboard()` say.
+    ///
+    /// The library's `ImGui_ImplSDL2_ProcessEvent`: `bool ImGui_ImplSDL2_ProcessEvent(const SDL_Event *event)`.
+    #[main_thread]
+    pub fn process_event(&mut self, e: &sdl::RawEvent) -> bool {
+        let p = unsafe {
+            e.native() as ^native::SDL_Event
+        }
+        return unsafe {
+            native::ImGui_ImplSDL2_ProcessEvent(p)
+        }
+    }
+
+    /// The next of SDL's events, fed to ImGui first, as `sdl::poll_event` returns it: `none`
+    /// once there are no more.
+    #[main_thread]
+    pub fn poll_event(&mut self) -> sdl::Event? {
+        if let raw = sdl::poll_raw_event() {
+            let _ = self.process_event(&raw)
+            return raw.event()
+        }
+        return none
+    }
+
+    /// How the backend picks the controllers ImGui navigates with, when the program sets
+    /// `ConfigFlags::NAV_ENABLE_GAMEPAD`.
+    ///
+    /// The library's `ImGui_ImplSDL2_SetGamepadMode`: `void ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode mode, struct _SDL_GameController **manual_gamepads_array = nullptr, int manual_gamepads_count = -1)`.
+    #[main_thread]
+    pub fn set_gamepad_mode(&mut self, mode: GamepadMode) {
+        let m: native::ImGui_ImplSDL2_GamepadMode = switch mode {
+            case AUTO_FIRST { .ImGui_ImplSDL2_GamepadMode_AutoFirst }
+            case AUTO_ALL { .ImGui_ImplSDL2_GamepadMode_AutoAll }
+        }
+        unsafe {
+            native::ImGui_ImplSDL2_SetGamepadMode(m, null, -1)
+        }
+    }
+
+    /// Whether the backend captures the mouse while a button is held over ImGui.
+    ///
+    /// The library's `ImGui_ImplSDL2_SetMouseCaptureMode`: `void ImGui_ImplSDL2_SetMouseCaptureMode(ImGui_ImplSDL2_MouseCaptureMode mode)`.
+    #[main_thread]
+    pub fn set_mouse_capture_mode(&mut self, mode: MouseCaptureMode) {
+        let m: native::ImGui_ImplSDL2_MouseCaptureMode = switch mode {
+            case ENABLED { .ImGui_ImplSDL2_MouseCaptureMode_Enabled }
+            case ENABLED_AFTER_DRAG { .ImGui_ImplSDL2_MouseCaptureMode_EnabledAfterDrag }
+            case DISABLED { .ImGui_ImplSDL2_MouseCaptureMode_Disabled }
+        }
+        native::ImGui_ImplSDL2_SetMouseCaptureMode(m)
+    }
+}
+
+impl Drop for Platform {
+    /// Stops the backend, and puts back the mouse cursor it set.
+    ///
+    /// The library's `ImGui_ImplSDL2_Shutdown`: `void ImGui_ImplSDL2_Shutdown(void)`.
+    #[main_thread]
+    fn drop(&mut self) {
+        native::ImGui_ImplSDL2_Shutdown()
+    }
+}
+
+/// A backend starts between frames on a context with none: ImGui's own check is an assert
+/// that names no Dazzle line.
+#[main_thread]
+fn check_context(ctx: &imgui::Context) {
+    if ctx.in_frame() {
+        panic!("a platform backend is started between frames, not in one")
+    }
+    if ctx.has_platform_backend() {
+        panic!("the context has a platform backend already")
+    }
+}
+
+/// How large ImGui is drawn on `window`, for its display's DPI: 1 where SDL says nothing,
+/// as it does not on Windows and Linux before SDL 2.24's hints are set. A program scales its
+/// style and fonts by it.
+///
+/// The library's `ImGui_ImplSDL2_GetContentScaleForWindow`: `float ImGui_ImplSDL2_GetContentScaleForWindow(SDL_Window *window)`.
+#[main_thread]
+pub fn content_scale_for_window(window: &sdl::Window) -> f32 {
+    let w = unsafe {
+        window.native() as ^mut native::SDL_Window
+    }
+    return unsafe {
+        native::ImGui_ImplSDL2_GetContentScaleForWindow(w)
+    }
+}
+
+/// How large ImGui is drawn on the display at `index`, for its DPI, as
+/// `content_scale_for_window`.
+///
+/// The library's `ImGui_ImplSDL2_GetContentScaleForDisplay`: `float ImGui_ImplSDL2_GetContentScaleForDisplay(int display_index)`.
+#[main_thread]
+pub fn content_scale_for_display(index: i32) -> f32 {
+    return native::ImGui_ImplSDL2_GetContentScaleForDisplay(index)
+}
+
+// Not bound: `ImGui_ImplSDL2_InitForVulkan`, `ImGui_ImplSDL2_InitForD3D`,
+// `ImGui_ImplSDL2_InitForMetal`: each is `ImGui_ImplSDL2_InitForOther` but for a flag no
+// renderer backend in Dazzle reads yet, `for_other`.
+// Not bound: `ImGui_ImplSDL2_InitForSDLRenderer`: for ImGui's SDL_Renderer backend, which
+// has no binding yet.
+// Not bound: `ImGui_ImplSDL2_GamepadMode_Manual`: for a program that opens the controllers
+// itself and hands them over as SDL's own pointers.

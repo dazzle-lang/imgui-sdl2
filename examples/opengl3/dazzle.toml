@@ -1,0 +1,12 @@
+[module]
+name    = "opengl3"
+sources = ["src/**/*.dz"]
+
+# An SDL 2 window with ImGui drawn in it by OpenGL 3: the binding in this repository beside
+# the imgui-opengl3 one. CI builds it.
+[dependencies]
+std           = { open = true }
+sdl           = { git = "https://github.com/dazzle-lang/sdl2", version = "0.2.0" }
+imgui         = { git = "https://github.com/dazzle-lang/imgui", version = "0.1.0" }
+imgui_sdl2    = { path = "../.." }
+imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version = "0.1.0" }
