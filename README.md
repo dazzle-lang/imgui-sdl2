@@ -17,7 +17,7 @@ imgui_opengl3 = { git = "https://github.com/dazzle-lang/imgui-opengl3", version 
 std           = { open = true }
 ```
 
-It needs `dz` built from Dazzle's `master` of 2026-12-20 or later.
+It needs Dazzle 0.5.1 or later, or its `master` since 2026-12-20.
 
 ```dz
 let window = sdl::Window::create("Game", sdl::WINDOWPOS_CENTERED, sdl::WINDOWPOS_CENTERED, 1280, 720, .{ .OPENGL, .RESIZABLE }) or panic!("{}", sdl::get_error())
