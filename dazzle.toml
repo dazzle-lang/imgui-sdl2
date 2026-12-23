@@ -25,6 +25,7 @@ sources      = ["backends/imgui_impl_sdl2.cpp"]
 include_dirs = ["backends"]
 import       = ["imgui_impl_sdl2.h"]
 uses         = ["imgui", "sdl2"]
-# Vouches for the backend: it keeps the window and the GL context it is started with, which
-# the `Platform` holds a share of for as long as it runs, and reads an event during the call.
+# Vouches for the backend: it keeps the window it is started with, which the `Platform` holds
+# a share of for as long as it runs, and not the GL context, which it does not use. It reads an
+# event during the call.
 keeps        = ["ImGui_ImplSDL2_InitForOpenGL", "ImGui_ImplSDL2_InitForOther"]
